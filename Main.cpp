@@ -39,7 +39,7 @@ const long coinInt = 500;
 
 // Define project-specific MQTT topics and device ID
 const char DeviceTopic[] = "ToDevice/VendingMachine";
-const char hostTopic[] = "ToHost/VendingMachine";
+const char HostTopic[] = "ToHost/VendingMachine";
 const char deviceID[] = "VendingMachine";
 
 
@@ -184,7 +184,7 @@ void setup()
   Serial.println("Stepper Motor settings established!");
 
   // Quick test: rotate forward 100 steps
-  stepper.enableOutputs();
+  /*stepper.enableOutputs();
   while (stepper.currentPosition() != 100)
   {
     stepper.setSpeed(200);
@@ -192,7 +192,7 @@ void setup()
   }
   delay(1500);
   stepper.disableOutputs();
-  Serial.println("Stepper motor test complete!");
+  */Serial.println("Stepper motor test complete!");
 
   // Set coinCounter pin and button pins
   pinMode(coinCounter, INPUT);
@@ -259,7 +259,8 @@ void loop()
     Serial.print("Coin counted! impulseCount = ");
     Serial.println(impulseCount);
     Serial.println("Dispensing due to coin interrupt");
-    onDispense();
+    MQTTclient.publish(HostTopic, "Ball dispense activated!");
+    //onDispense();
     impulseCount = 0; // Reset
   }
 
@@ -306,7 +307,7 @@ void loop()
       }
 
       // Notify the host
-      MQTTclient.publish(hostTopic, "Ball entered escalator");
+      MQTTclient.publish(HostTopic, "Ball entered escalator");
     }
   }
   else
@@ -332,7 +333,7 @@ void loop()
       Strip1leds.ColorSet(Strip1leds.Color(0, 0, 0), Strip1AStart, Strip1ALEN);
       Strip1leds.show();
     }
-    MQTTclient.publish(hostTopic, "Ball exited escalator");
+    MQTTclient.publish(HostTopic, "Ball exited escalator");
 
 #ifdef DEBUG
     Serial.print("Ball exited escalator! Balls in the return = ");
@@ -383,7 +384,7 @@ void onDispense()
 {
   stepper.enableOutputs();
   Serial.println("Ball dispense activated!");
-  MQTTclient.publish(hostTopic, "Ball dispense activated!");
+  
 
   delay(500);
   stepper.setCurrentPosition(0);
@@ -439,7 +440,7 @@ void onStop()
 #ifdef DEBUG
   Serial.println("All motor stop command received!");
 #endif
-  MQTTclient.publish(hostTopic, "All motor stop command received!");
+  MQTTclient.publish(HostTopic, "All motor stop command received!");
 }
 
 void onOpen()
@@ -458,7 +459,7 @@ void onOpen()
 #ifdef DEBUG
   Serial.println("Coin OPEN command received");
 #endif
-  MQTTclient.publish(hostTopic, "Coin OPEN command received");
+  MQTTclient.publish(HostTopic, "Coin OPEN command received");
 }
 
 void onClose()
@@ -474,7 +475,7 @@ void onClose()
 #ifdef DEBUG
   Serial.println("Coin CLOSE command received");
 #endif
-  MQTTclient.publish(hostTopic, "Coin CLOSE command received");
+  MQTTclient.publish(HostTopic, "Coin CLOSE command received");
 }
 
 void onReverse()
@@ -483,7 +484,7 @@ void onReverse()
 #ifdef DEBUG
   Serial.println("Reverse motor command received");
 #endif
-  MQTTclient.publish(hostTopic, "Reverse motor command received");
+  MQTTclient.publish(HostTopic, "Reverse motor command received");
   motorRunning = true;
   digitalWrite(MotorIN1, LOW);
   digitalWrite(MotorIN2, HIGH);
@@ -500,7 +501,7 @@ void onForward()
 #ifdef DEBUG
   Serial.println("Forward motor command received");
 #endif
-  MQTTclient.publish(hostTopic, "Forward motor command received");
+  MQTTclient.publish(HostTopic, "Forward motor command received");
   delay(500);
   digitalWrite(MotorIN1, HIGH);
   digitalWrite(MotorIN2, LOW);
@@ -525,16 +526,28 @@ void escalatorStart()
     digitalWrite(MotorIN2, LOW);
     motorRunning = true;
 
+    // Start scanner light effect
+    Strip1leds.Scanner(
+        Strip1leds.Color(0, 119, 178),  // Segment A color
+        Strip1leds.Color(0, 119, 178),  // Segment B color
+        20,
+        Strip1AStart, Strip1ALEN,
+        7,
+        Strip1BStart, Strip1BLEN,
+        5);
+    Strip1leds.Update();
+
     // Optional: feedback to MQTT or Serial
-    MQTTclient.publish(hostTopic, "Escalator forced to start");
+    MQTTclient.publish(HostTopic, "Escalator forced to start");
     Serial.println("Escalator forced to start");
   }
   else
   {
     // Motor is already running
-    MQTTclient.publish(hostTopic, "Escalator already running");
+    MQTTclient.publish(HostTopic, "Escalator already running");
   }
 }
+
 
 void escalatorStop()
 {
@@ -544,10 +557,16 @@ void escalatorStop()
   digitalWrite(MotorIN2, LOW);
   motorRunning = false;
 
-  // If you want to reset the ball counter, do so here:
+  // Reset ball counter
   ballReturn = 0;
 
+  // Set idle lighting state
+  Strip1leds.ColorSet(Strip1leds.Color(204, 85, 0), Strip1BStart, Strip1BLEN);  // Segment B = amber
+  Strip1leds.ColorSet(Strip1leds.Color(0, 0, 0), Strip1AStart, Strip1ALEN);     // Segment A = off
+  Strip1leds.show();
+
   // Optional: feedback to MQTT or Serial
-  MQTTclient.publish(hostTopic, "Escalator forced to stop");
+  MQTTclient.publish(HostTopic, "Escalator forced to stop");
   Serial.println("Escalator forced to stop");
 }
+

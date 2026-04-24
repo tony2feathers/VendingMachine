@@ -1,0 +1,5 @@
+src/esp_secrets.h
+src/arduino_secrets.h
+*.env
+.env
+.env.*
